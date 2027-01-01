@@ -5,8 +5,8 @@
 ## ۱. تصمیم‌های اصلی
 
 - **استفاده از امکانات ویژه PostgreSQL (PostGIS):** بله؛ این سرویس برای ذخیره و پرس‌وجو روی محدوده جغرافیایی پوشش گراف (`coverage_area` از نوع `geometry(MultiPolygon, 4326)`) به افزونه مکانی **PostGIS** نیاز دارد تا بررسی قرار داشتن نقاط در پوشش گراف (`FR-01.3`) و مدیریت لایه‌های مکانی (`FR-15.1`) با کارایی بالا انجام شود. همچنین برای ذخیره وزن انواع سطح راه در جدول نیمرخ مسیریابی (`surface_weight`) از نوع `JSONB` (معادل بهینه `JSON` در PostgreSQL) استفاده می‌شود.
-- **نحوه دسترسی به داده‌های سرویس‌های دیگر:** این سرویس پایگاه داده مستقل PostgreSQL خود را دارد (`NFR-10`). داده‌های سرویس‌های دیگر مانند مکان و اقامتگاه (`C1` از طریق `place_id` در `ROUTE_STAGE`) و اطلاعیه وضعیت راه‌ها (`S4`) بدون کلید خارجی بین‌سرویسی نگهداری یا در زمان درخواست خوانده می‌شوند.
-- جدول USER_INFO به‌منظور نمایش ساختار اطلاعات کاربر مطابق با مستندات سرویس هسته سامانه در نظر گرفته شده است. این جدول صرفاً جنبه مستندسازی دارد و فیلدهای آن فرضی هستند؛ اطلاعات کاربران در پایگاه داده این سرویس نگهداری نمی‌شوند. مدیریت احراز هویت کاربران از طریق JWT و با استفاده از توکن ارسالی در هدر Authorization انجام می‌شود.
+- **نحوه دسترسی به داده‌های سرویس‌های دیگر:** این سرویس پایگاه داده مستقل PostgreSQL خود را دارد (`NFR-10`). داده‌های سرویس‌های دیگر مانند مکان و اقامتگاه (`C1` از طریق `place_id` در `s6a_route_stage`) و اطلاعیه وضعیت راه‌ها (`S4`) بدون کلید خارجی بین‌سرویسی نگهداری یا در زمان درخواست خوانده می‌شوند.
+- جدول user_info به‌منظور نمایش ساختار اطلاعات کاربر مطابق با مستندات سرویس هسته سامانه در نظر گرفته شده است. این جدول صرفاً جنبه مستندسازی دارد و فیلدهای آن فرضی هستند؛ اطلاعات کاربران در پایگاه داده این سرویس نگهداری نمی‌شوند. مدیریت احراز هویت کاربران از طریق JWT و با استفاده از توکن ارسالی در هدر Authorization انجام می‌شود.
 - **سیاست نگهداری و پشتیبان‌گیری:** پشتیبانی از حذف منطقی (`is_deleted`) در جداول اصلی مسیر، گراف و نیمرخ برای حفظ یکپارچگی ارجاعات و بررسی‌های مجدد (`US-10`) پیاده‌سازی شده است. پشتیبان‌گیری دوره‌ای (روزانه از داده‌های تراکنشی مسیرها و هفتگی/پس از هر به‌روزرسانی از نسخه‌های گراف) انجام می‌شود. مطابق سیاست آزمایشی نگهداری (`DE-10` و `NFR-11`)، داده‌های منقضی‌شده ظرف ۲۴ ساعت از پایگاه داده فعال و ظرف ۳۰ روز از نسخه‌های پشتیبان حذف خواهند شد.
 
 ---
@@ -15,7 +15,7 @@
 
 ```mermaid
 erDiagram
-    S6A_GRAPH_VERSION {
+    s6a_graph_version {
         bigint id PK "NOT NULL"
         text description "NULL"
         timestamptz created_at "NOT NULL"
@@ -23,7 +23,7 @@ erDiagram
         geometry coverage_area "MultiPolygon, 4326, NOT NULL"
     }
 
-    S6A_NODE {
+    s6a_node {
         bigint id PK "NOT NULL"
         bigint graph_version FK "NOT NULL"
         double_precision x_coordinate "NOT NULL"
@@ -34,7 +34,7 @@ erDiagram
         boolean is_deleted "NOT NULL, DEFAULT false"
     }
 
-    S6A_EDGE {
+    s6a_edge {
         bigint id PK "NOT NULL"
         bigint graph_version FK "NOT NULL"
         bigint start_node FK "NOT NULL"
@@ -45,7 +45,7 @@ erDiagram
         boolean is_deleted "NOT NULL, DEFAULT false"
     }
 
-    S6A_ROUTING_PROFILE {
+    s6a_routing_profile {
         bigint id PK "NOT NULL"
         integer activity_type "NOT NULL"
         integer version "NOT NULL"
@@ -55,17 +55,17 @@ erDiagram
         timestamptz created_at "NOT NULL"
     }
 
-    S6A_ROUTE_INFO {
+    s6a_route_info {
         bigint id PK "NOT NULL"
         varchar title "255, NOT NULL"
         timestamptz created_at "NOT NULL"
         timestamptz modified_at "NOT NULL"
         boolean is_deleted "NOT NULL, DEFAULT false"
-        bigint start_node FK "NOT NULL -> S6A_NODE.id"
-        bigint end_node FK "NOT NULL -> S6A_NODE.id"
+        bigint start_node FK "NOT NULL -> s6a_node.id"
+        bigint end_node FK "NOT NULL -> s6a_node.id"
         text middle_nodes "NULL, comma-separated node IDs"
         integer difficulty "NOT NULL"
-        bigint profile_id FK "NOT NULL -> S6A_ROUTING_PROFILE.id"
+        bigint profile_id FK "NOT NULL -> s6a_routing_profile.id"
         real total_length "NOT NULL, > 0"
         bigint total_time "NOT NULL, > 0"
         integer day_count "NOT NULL, > 0"
@@ -77,11 +77,11 @@ erDiagram
         real total_ascent "NOT NULL"
     }
 
-    S6A_ROUTE_STAGE {
+    s6a_route_stage {
         bigint id PK "NOT NULL"
-        bigint route_id FK "NOT NULL -> S6A_ROUTE_INFO.id"
+        bigint route_id FK "NOT NULL -> s6a_route_info.id"
         bigint place_id "NULL"
-        bigint next_day_id FK "NULL -> S6A_ROUTE_STAGE.id"
+        bigint next_day_id FK "NULL -> s6a_route_stage.id"
         real length "NOT NULL, > 0"
         bigint time "NOT NULL, > 0"
         boolean is_deleted "NOT NULL, DEFAULT false"
@@ -89,15 +89,15 @@ erDiagram
         real descent "NOT NULL"
     }
 
-    S6A_ROUTE_NAVIGATION {
+    s6a_route_navigation {
         bigint id PK "NOT NULL"
-        bigint stage_id FK "NOT NULL -> S6A_ROUTE_STAGE.id"
-        bigint current_edge FK "NOT NULL -> S6A_EDGE.id"
-        bigint next_navigation_id FK "NULL -> S6A_ROUTE_NAVIGATION.id"
+        bigint stage_id FK "NOT NULL -> s6a_route_stage.id"
+        bigint current_edge FK "NOT NULL -> s6a_edge.id"
+        bigint next_navigation_id FK "NULL -> s6a_route_navigation.id"
         boolean is_deleted "NOT NULL, DEFAULT false"
     }
 
-    USER_INFO {
+    user_info {
         bigint id PK "NOT NULL"
         varchar first_name "100, NULL"
         varchar last_name "100, NULL"
@@ -106,22 +106,22 @@ erDiagram
         varchar token "255, NULL"
     }
 
-    S6A_GRAPH_VERSION ||--o{ S6A_NODE : "contains"
-    S6A_GRAPH_VERSION ||--o{ S6A_EDGE : "contains"
+    s6a_graph_version ||--o{ s6a_node : "contains"
+    s6a_graph_version ||--o{ s6a_edge : "contains"
 
-    S6A_NODE ||--o{ S6A_EDGE : "starts at (start_node)"
-    S6A_NODE ||--o{ S6A_EDGE : "ends at (end_node)"
+    s6a_node ||--o{ s6a_edge : "starts at (start_node)"
+    s6a_node ||--o{ s6a_edge : "ends at (end_node)"
 
-    S6A_NODE ||--o{ S6A_ROUTE_INFO : "start_node"
-    S6A_NODE ||--o{ S6A_ROUTE_INFO : "end_node"
-    S6A_ROUTING_PROFILE ||--o{ S6A_ROUTE_INFO : "profile_id"
+    s6a_node ||--o{ s6a_route_info : "start_node"
+    s6a_node ||--o{ s6a_route_info : "end_node"
+    s6a_routing_profile ||--o{ s6a_route_info : "profile_id"
 
-    S6A_ROUTE_INFO ||--o{ S6A_ROUTE_STAGE : "route_id"
-    S6A_ROUTE_STAGE |o--o| S6A_ROUTE_STAGE : "next_day_id"
+    s6a_route_info ||--o{ s6a_route_stage : "route_id"
+    s6a_route_stage |o--o| s6a_route_stage : "next_day_id"
 
-    S6A_ROUTE_STAGE ||--o{ S6A_ROUTE_NAVIGATION : "stage_id"
-    S6A_EDGE ||--o{ S6A_ROUTE_NAVIGATION : "current_edge"
-    S6A_ROUTE_NAVIGATION |o--o| S6A_ROUTE_NAVIGATION : "next_navigation_id"
+    s6a_route_stage ||--o{ s6a_route_navigation : "stage_id"
+    s6a_edge ||--o{ s6a_route_navigation : "current_edge"
+    s6a_route_navigation |o--o| s6a_route_navigation : "next_navigation_id"
 
 ```
 
@@ -129,7 +129,7 @@ erDiagram
 
 ## ۳. توضیح جدول‌ها
 
-### ۳.۱. جدول `S6A_GRAPH_VERSION`
+### ۳.۱. جدول `s6a_graph_version`
 
 - **توضیح کلی:** نگهداری نسخه‌های مختلف گراف راه‌ها (ساخته‌شده از داده باز `OSM` و `DEM`) همراه با محدوده جغرافیایی تحت پوشش. این جدول هسته نسخه‌بندی گراف، جایگزینی بدون توقف و بازبینی مسیرها را پشتیبانی می‌کند.
 - **ارتباط با نیازمندی‌ها:** `US-01`، `US-06`، `US-07`، `US-10` | `FR-01.3`، `FR-01.6`، `FR-01.15`، `FR-10.1`، `FR-10.2`، `FR-10.3`، `FR-10.8` | `NFR-09`، `NFR-12`، `NFR-13`.
@@ -151,7 +151,7 @@ erDiagram
 
 ---
 
-### ۳.۲. جدول `S6A_NODE`
+### ۳.۲. جدول `s6a_node`
 
 - **توضیح کلی:** گره‌های (نقاط) تشکیل‌دهنده گراف مسیر در هر نسخه مشخص. شامل مختصات جغرافیایی، ارتفاع نسبت به سطح دریا (`DEM`)، عنوان اختیاری و درجه گره است.
 - **ارتباط با نیازمندی‌ها:** `US-01`، `US-03`، `US-10`، `US-14` | `FR-01.5`، `FR-01.15`، `FR-03.1`، `FR-14.2` | `NFR-04`، `NFR-09`.
@@ -159,7 +159,7 @@ erDiagram
 | ستون | نوع | قید | توضیح |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | `PRIMARY KEY`, `NOT NULL` | شناسه یکتای گره |
-| `graph_version` | `BIGINT` | `FOREIGN KEY` (`S6A_GRAPH_VERSION.id`), `NOT NULL` | نسخه گراف مربوط به این گره |
+| `graph_version` | `BIGINT` | `FOREIGN KEY` (`s6a_graph_version.id`), `NOT NULL` | نسخه گراف مربوط به این گره |
 | `x_coordinate` | `REAL` | `NOT NULL` | طول جغرافیایی (longitude) گره |
 | `y_coordinate` | `REAL` | `NOT NULL` | عرض جغرافیایی (latitude) گره |
 | `height` | `REAL` | `NOT NULL` | ارتفاع نسبت به سطح متوسط دریا بر حسب متر (مستخرج از `DEM`) |
@@ -176,7 +176,7 @@ erDiagram
 
 ---
 
-### ۳.۳. جدول `S6A_EDGE`
+### ۳.۳. جدول `s6a_edge`
 
 - **توضیح کلی:** یال‌های (راه‌های) متصل‌کننده گره‌ها در هر نسخه گراف همراه با ویژگی‌های مسیرپذیری شامل جنس سطح راه، شکل راه و طول.
 - **ارتباط با نیازمندی‌ها:** `US-01`، `US-02`، `US-05`، `US-06`، `US-10` | `FR-01.4`، `FR-01.5`، `FR-02.1`، `FR-05.1`، `FR-05.3` | `NFR-09`، `NFR-12`.
@@ -184,9 +184,9 @@ erDiagram
 | ستون | نوع | قید | توضیح |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | `PRIMARY KEY`, `NOT NULL` | شناسه یکتای یال |
-| `graph_version` | `BIGINT` | `FOREIGN KEY` (`S6A_GRAPH_VERSION.id`), `NOT NULL` | نسخه گراف مربوط به یال |
-| `start_node` | `BIGINT` | `FOREIGN KEY` (`S6A_NODE.id`), `NOT NULL` | گره ابتدای یال |
-| `end_node` | `BIGINT` | `FOREIGN KEY` (`S6A_NODE.id`), `NOT NULL` | گره انتهای یال |
+| `graph_version` | `BIGINT` | `FOREIGN KEY` (`s6a_graph_version.id`), `NOT NULL` | نسخه گراف مربوط به یال |
+| `start_node` | `BIGINT` | `FOREIGN KEY` (`s6a_node.id`), `NOT NULL` | گره ابتدای یال |
+| `end_node` | `BIGINT` | `FOREIGN KEY` (`s6a_node.id`), `NOT NULL` | گره انتهای یال |
 | `surface` | `INTEGER` | `NOT NULL` | نوع سطح جاده (کد عددی از انواع مشخص تعریف‌شده مثل آسفالت، خاکی، سنگلاخ و نامشخص) |
 | `shape` | `INTEGER` | `NOT NULL` | شکل جاده (کد عددی از تایپ‌های مشخص تعریف‌شده) |
 | `length` | `REAL` | `NOT NULL`, `CHECK (length >= 0)` | طول یال بر حسب کیلومتر |
@@ -201,7 +201,7 @@ erDiagram
 
 ---
 
-### ۳.۴. جدول `S6A_ROUTING_PROFILE`
+### ۳.۴. جدول `s6a_routing_profile`
 
 - **توضیح کلی:** نگهداری قواعد نسخه‌دار نیمرخ مسیریابی برای چهار نوع فعالیت (پیاده‌روی شهری، کوهپیمایی، دوچرخه‌سواری جاده‌ای و دوچرخه‌سواری کوهستان) شامل وزن شیب، وزن انواع سطح راه و وزن دشواری فنی.
 - **ارتباط با نیازمندی‌ها:** `US-01`، `US-06`، `US-07` | `FR-01.8` | `NFR-16`.
@@ -226,7 +226,7 @@ erDiagram
 
 ---
 
-### ۳.۵. جدول `S6A_ROUTE_INFO`
+### ۳.۵. جدول `s6a_route_info`
 
 - **توضیح کلی:** جدول اصلی اطلاعات مسیرهای طراحی‌شده و ذخیره‌شده؛ شامل عنوان، نقاط ابتدا و انتها، نقاط میانی، سطح دشواری، نیمرخ استفاده‌شده، مسافت و زمان کل، تنظیمات چندروزه، مالک، سطح دسترسی و مجموع صعود و فرود کل.
 - **ارتباط با نیازمندی‌ها:** `US-01` تا `US-10`، `US-12`، `US-13`، `US-15`، `US-16` | `FR-02.1`، `FR-02.2`، `FR-03.3`، `FR-03.4`، `FR-04.1`، `FR-07.1`، `FR-08.1`، `FR-08.4`، `FR-12.2`، `FR-13.1`، `FR-15.1`، `FR-16.1`.
@@ -238,11 +238,11 @@ erDiagram
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | زمان ایجاد مسیر |
 | `modified_at` | `TIMESTAMPTZ` | `NOT NULL` | زمان آخرین ویرایش یا بازطراحی |
 | `is_deleted` | `BOOLEAN` | `NOT NULL` | نشانگر حذف منطقی مسیر |
-| `start_node` | `BIGINT` | `FOREIGN KEY` (`S6A_NODE.id`), `NOT NULL` | گره مبدا مسیر |
-| `end_node` | `BIGINT` | `FOREIGN KEY` (`S6A_NODE.id`), `NOT NULL` | گره مقصد مسیر |
+| `start_node` | `BIGINT` | `FOREIGN KEY` (`s6a_node.id`), `NOT NULL` | گره مبدا مسیر |
+| `end_node` | `BIGINT` | `FOREIGN KEY` (`s6a_node.id`), `NOT NULL` | گره مقصد مسیر |
 | `middle_nodes` | `VARCHAR(1024)` | `NULL` | شناسه نقاط میانی به ترتیب و جدا شده با کاما |
 | `difficulty` | `INTEGER` | `NOT NULL` | نوع سطح دشواری (کد عددی: آسان، متوسط، دشوار یا نامشخص) |
-| `profile_id` | `BIGINT` | `FOREIGN KEY` (`S6A_ROUTING_PROFILE.id`), `NOT NULL` | نیمرخ مسیریابی استفاده‌شده |
+| `profile_id` | `BIGINT` | `FOREIGN KEY` (`s6a_routing_profile.id`), `NOT NULL` | نیمرخ مسیریابی استفاده‌شده |
 | `total_length` | `REAL` | `NOT NULL`, `CHECK (total_length > 0)` | مسافت کل مسیر بر حسب کیلومتر |
 | `total_time` | `BIGINT` | `NOT NULL`, `CHECK (total_time > 0)` | زمان تقریبی کل پیمایش بر حسب دقیقه |
 | `day_count` | `INTEGER` | `NOT NULL`, `CHECK (day_count > 0)` | تعداد روزها/مراحل مسیر |
@@ -262,7 +262,7 @@ erDiagram
 
 ---
 
-### ۳.۶. جدول `S6A_ROUTE_STAGE`
+### ۳.۶. جدول `s6a_route_stage`
 
 - **توضیح کلی:** نگهداری مراحل روزانه یک مسیر (به‌ویژه در مسیرهای چندروزه `US-07`) شامل اقامتگاه مرجع پایان مرحله، ترتیب روزها (لیست پیوندی)، مسافت، زمان و صعود/فرود هر مرحله.
 - **ارتباط با نیازمندی‌ها:** `US-07`، `US-03` | `FR-07.3`، `FR-07.4`، `FR-07.5`.
@@ -270,9 +270,9 @@ erDiagram
 | ستون | نوع | قید | توضیح |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | `PRIMARY KEY`, `NOT NULL` | شناسه یکتای مرحله |
-| `route_id` | `BIGINT` | `FOREIGN KEY` (`S6A_ROUTE_INFO.id`), `NOT NULL` | مسیر اصلی متعلق به این مرحله |
+| `route_id` | `BIGINT` | `FOREIGN KEY` (`s6a_route_info.id`), `NOT NULL` | مسیر اصلی متعلق به این مرحله |
 | `place_id` | `BIGINT` | `NULL` | شناسه اقامتگاه/مکان مرجع در سرویس مالک (`C1`)، بدون کلید خارجی |
-| `next_day_id` | `BIGINT` | `NULL` | اشاره‌گر به شناسه مرحله روز بعد (`S6A_ROUTE_STAGE.id`) |
+| `next_day_id` | `BIGINT` | `NULL` | اشاره‌گر به شناسه مرحله روز بعد (`s6a_route_stage.id`) |
 | `length` | `REAL` | `NOT NULL`, `CHECK (length > 0)` | طول این مرحله بر حسب کیلومتر |
 | `time` | `BIGINT` | `NOT NULL`, `CHECK (time > 0)` | زمان تقریبی پیمایش این مرحله بر حسب دقیقه |
 | `is_deleted` | `BOOLEAN` | `NOT NULL` | نشانگر حذف منطقی مرحله |
@@ -288,7 +288,7 @@ erDiagram
 
 ---
 
-### ۳.۷. جدول `S6A_ROUTE_NAVIGATION`
+### ۳.۷. جدول `s6a_route_navigation`
 
 - **توضیح کلی:** نگهداری دنباله مرتب یال‌های تشکیل‌دهنده هر مرحله از مسیر به‌صورت لیست پیوندی جهت بازسازی هندسه دقیق مسیر، تولید فایل `GPX` و بررسی تاثیر بسته‌شدن یال‌ها.
 - **ارتباط با نیازمندی‌ها:** `US-01`، `US-09`، `US-10`، `US-12`، `US-13`، `US-15`، `US-16` | `FR-01.9`، `FR-09.1`، `FR-10.4` | `NFR-08`.
@@ -296,9 +296,9 @@ erDiagram
 | ستون | نوع | قید | توضیح |
 | --- | --- | --- | --- |
 | `id` | `BIGINT` | `PRIMARY KEY`, `NOT NULL` | شناسه یکتای ردیف ناوبری |
-| `stage_id` | `BIGINT` | `FOREIGN KEY` (`S6A_ROUTE_STAGE.id`), `NOT NULL` | مرحله مربوط به این یال |
-| `current_edge` | `BIGINT` | `FOREIGN KEY` (`S6A_EDGE.id`), `NOT NULL` | یال فعلی در مسیر |
-| `next_navigation_id` | `BIGINT` | `NULL` | اشاره‌گر به یال بعدی در `ROUTE_NAVIGATION` |
+| `stage_id` | `BIGINT` | `FOREIGN KEY` (`s6a_route_stage.id`), `NOT NULL` | مرحله مربوط به این یال |
+| `current_edge` | `BIGINT` | `FOREIGN KEY` (`s6a_edge.id`), `NOT NULL` | یال فعلی در مسیر |
+| `next_navigation_id` | `BIGINT` | `NULL` | اشاره‌گر به یال بعدی در `route_navigation` |
 | `is_deleted` | `BOOLEAN` | `NOT NULL` | نشانگر حذف منطقی |
 
 **داده نمونه:**
@@ -310,7 +310,7 @@ erDiagram
 
 ---
 
-### ۳.۸. جدول `USER_INFO`
+### ۳.۸. جدول `user_info`
 
 - **توضیح کلی:** نمایش ساختار اطلاعات کاربران مطابق با مستندات سرویس هسته سامانه. این جدول صرفاً جهت مستندسازی در نظر گرفته شده و فیلدهای آن فرضی هستند؛ سرویس طراحی مسیر اطلاعات کاربران را در پایگاه داده خود ذخیره یا مدیریت نمی‌کند. احراز هویت کاربران از طریق JWT و اعتبارسنجی توکن دریافتی در هدر Authorization انجام می‌شود.
 - **ارتباط با نیازمندی‌ها:** `US-08`، `US-09`، `US-12`، `US-13`، `US-14`، `US-16` | `FR-08.1`، `FR-08.5`، `FR-08.8`، `FR-12.1`، `FR-14.5` | `NFR-07`.
